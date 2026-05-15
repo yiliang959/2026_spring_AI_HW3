@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from chiller_rl.envs.mspacman import RewardShapingConfig, RewardShapingWrapper
+from ai_rl.envs.mspacman import RewardShapingConfig, RewardShapingWrapper
 
 
 def _make_wrapper(death_penalty: float = 0.0, ghost_bonus: float = 0.0) -> RewardShapingWrapper:

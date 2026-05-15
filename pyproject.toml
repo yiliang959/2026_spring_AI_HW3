@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "chiller-rl"
+name = "ai-rl"
 version = "0.1.0"
-description = "Reinforcement learning for chiller/HVAC plant optimization"
+description = "Reinforcement learning experiments"
 requires-python = ">=3.10"
 dependencies = [
     "torch>=2.2",
@@ -69,7 +69,7 @@ ignore = [
 "scripts/**" = ["T201"]         # allow print() in scripts
 
 [tool.ruff.lint.isort]
-known-first-party = ["chiller_rl"]
+known-first-party = ["ai_rl"]
 
 # ---------------------------------------------------------------------------
 # Mypy — strict type checking

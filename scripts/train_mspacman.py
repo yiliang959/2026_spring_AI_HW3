@@ -18,9 +18,9 @@ import yaml
 # ensure the package is importable when run as a script
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from chiller_rl.envs.mspacman import build_shaping, make_mspacman_env, make_mspacman_vec_env
-from chiller_rl.models.atari_cnn import MsPacmanCNN
-from chiller_rl.utils.training import Algorithm, ExperimentConfig, load_experiment_config
+from ai_rl.envs.mspacman import build_shaping, make_mspacman_env, make_mspacman_vec_env
+from ai_rl.models.atari_cnn import MsPacmanCNN
+from ai_rl.utils.training import Algorithm, ExperimentConfig, load_experiment_config
 
 EXPERIMENT_FILES: dict[str, str] = {
     "exp1_reward_shaping": "exp1_reward_shaping.yaml",

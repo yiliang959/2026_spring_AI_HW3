@@ -1,6 +1,6 @@
 """Shared helpers."""
 
-from chiller_rl.utils.training import (
+from ai_rl.utils.training import (
     Algorithm,
     DQNConfig,
     ExperimentConfig,

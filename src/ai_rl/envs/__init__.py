@@ -1,6 +1,6 @@
 """Gymnasium-compatible environments."""
 
-from chiller_rl.envs.mspacman import (
+from ai_rl.envs.mspacman import (
     RewardShapingConfig,
     RewardShapingWrapper,
     build_shaping,

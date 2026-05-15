@@ -1,14 +1,14 @@
-# chiller_rl — Claude Code Instructions
+# AI_RL — Claude Code Instructions
 
 ## Project Overview
 
-Reinforcement learning system for optimizing chiller/HVAC plant operations. The agent observes system state (temperatures, pressures, loads) and outputs setpoint commands to minimize energy consumption while satisfying thermal constraints.
+Reinforcement learning experiments. Currently running MsPacman Atari experiments (DQN/PPO) with reward shaping, frame stack ablations, and algorithm comparisons.
 
 ## Directory Layout
 
 ```
-src/chiller_rl/
-  envs/        # gymnasium-compatible environments (plant simulators)
+src/ai_rl/
+  envs/        # gymnasium-compatible environments
   agents/      # RL algorithm implementations (SAC, PPO, etc.)
   models/      # neural network architectures (actor, critic, encoder)
   utils/       # shared helpers (logging, math, config loading)
@@ -50,7 +50,7 @@ make test       # runs pytest -m "not slow" (fast CI suite)
 make test-all   # runs full suite including slow training tests
 ```
 
-Tests go in `tests/` mirroring the `src/chiller_rl/` structure.
+Tests go in `tests/` mirroring the `src/ai_rl/` structure.
 
 ## Common Commands
 

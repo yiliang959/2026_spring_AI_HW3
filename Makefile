@@ -22,7 +22,7 @@ test-all:
 	pytest
 
 test-cov:
-	pytest --cov=chiller_rl --cov-report=term-missing -m "not slow"
+	pytest --cov=ai_rl --cov-report=term-missing -m "not slow"
 
 # ── Training / Evaluation ──────────────────────────────────────────────────
 train:

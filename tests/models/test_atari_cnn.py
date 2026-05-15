@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from chiller_rl.models.atari_cnn import MsPacmanCNN
+from ai_rl.models.atari_cnn import MsPacmanCNN
 
 
 def _make_obs_space(n_stack: int) -> Any:

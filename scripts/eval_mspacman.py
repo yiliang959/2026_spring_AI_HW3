@@ -20,8 +20,8 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from chiller_rl.envs.mspacman import make_mspacman_env
-from chiller_rl.utils.training import Algorithm, ExperimentConfig, load_experiment_config
+from ai_rl.envs.mspacman import make_mspacman_env
+from ai_rl.utils.training import Algorithm, ExperimentConfig, load_experiment_config
 
 EXPERIMENT_FILES: dict[str, str] = {
     "exp1_reward_shaping": "exp1_reward_shaping.yaml",
