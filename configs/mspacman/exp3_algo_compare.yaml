@@ -1,0 +1,13 @@
+# Experiment 3: Algorithm Comparison (2 groups × 3 seeds = 6 runs)
+# DQN: single env (SB3 constraint). PPO: 8 parallel envs for sample efficiency.
+
+- experiment_name: exp3_A_dqn
+  algorithm: dqn
+  num_envs: 1
+
+- experiment_name: exp3_B_ppo
+  algorithm: ppo
+  num_envs: 8
+  ppo:
+    n_steps: 128
+    batch_size: 256

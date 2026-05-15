@@ -1,0 +1,11 @@
+# Experiment 2: Frame Stack Size (3 groups × 3 seeds = 9 runs)
+# Group C (n_stack=8) automatically uses 8 input channels in MsPacmanCNN.
+
+- experiment_name: exp2_A_stack1
+  n_stack: 1
+
+- experiment_name: exp2_B_stack4
+  n_stack: 4
+
+- experiment_name: exp2_C_stack8
+  n_stack: 8

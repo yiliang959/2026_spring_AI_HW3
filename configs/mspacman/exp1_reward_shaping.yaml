@@ -1,0 +1,19 @@
+# Experiment 1: Reward Shaping (4 groups × 3 seeds = 12 runs)
+# Reward clipping is NOT applied — shaping values must be able to influence learning.
+# All groups share the base DQN hyperparameters.
+
+- experiment_name: exp1_A_baseline
+  death_penalty: 0.0
+  ghost_bonus: 0.0
+
+- experiment_name: exp1_B_death_penalty
+  death_penalty: -50.0
+  ghost_bonus: 0.0
+
+- experiment_name: exp1_C_ghost_bonus
+  death_penalty: 0.0
+  ghost_bonus: 50.0
+
+- experiment_name: exp1_D_combined
+  death_penalty: -50.0
+  ghost_bonus: 50.0
