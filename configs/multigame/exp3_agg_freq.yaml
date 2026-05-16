@@ -1,0 +1,16 @@
+# Experiment 3: Aggregation frequency ablation
+# 3 groups × 3 seeds = 9 runs total
+# All groups use random encoder initialisation.
+#
+# Group A — High freq (5k):   risk of disrupting individual game learning
+# Group B — Default (10k):    reference point
+# Group C — Low freq (50k):   risk of approaching No-FL behaviour
+
+- experiment_name: exp3_A_agg_5k
+  agg_freq: 5000
+
+- experiment_name: exp3_B_agg_10k
+  agg_freq: 10000
+
+- experiment_name: exp3_C_agg_50k
+  agg_freq: 50000

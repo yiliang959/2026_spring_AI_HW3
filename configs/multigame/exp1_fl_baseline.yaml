@@ -1,0 +1,12 @@
+# Experiment 1: FL vs No-FL baseline
+# 2 groups × 3 seeds = 6 runs total
+#
+# Group A — No-FL: agg_freq = total_timesteps so FedAvg fires only once at the end.
+#            Effectively independent training with a single terminal aggregation.
+# Group B — FL:   standard FedAvg every 10k steps.
+
+- experiment_name: exp1_A_no_fl
+  agg_freq: 1000000   # one aggregation at the very end = effectively no federation
+
+- experiment_name: exp1_B_fl_10k
+  agg_freq: 10000

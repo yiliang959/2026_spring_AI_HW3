@@ -1,0 +1,54 @@
+# Experiment 2: CNN encoder initialisation comparison (core experiment)
+# 3 groups × 3 seeds = 9 runs total
+# All groups use FL with default agg_freq=10k.
+#
+# Group A — Random init:      all three games start from scratch.
+# Group B — Pretrained init:  MsPacman + Qbert from SB3/CleanRL weights;
+#                             Venture uses random (no pretrained available).
+# Group C — BC init:          all three from behavioral cloning weights.
+#                             Requires running train_bc.py first.
+
+- experiment_name: exp2_A_random_init
+  clients:
+    - game_id: ALE/MsPacman-v5
+      n_actions: 9
+      encoder_init: random
+      encoder_weight_path: null
+    - game_id: ALE/Qbert-v5
+      n_actions: 6
+      encoder_init: random
+      encoder_weight_path: null
+    - game_id: ALE/Venture-v5
+      n_actions: 18
+      encoder_init: random
+      encoder_weight_path: null
+
+- experiment_name: exp2_B_pretrained_init
+  clients:
+    - game_id: ALE/MsPacman-v5
+      n_actions: 9
+      encoder_init: pretrained
+      encoder_weight_path: data/pretrained_weights/mspacman_cnn.pt
+    - game_id: ALE/Qbert-v5
+      n_actions: 6
+      encoder_init: pretrained
+      encoder_weight_path: data/pretrained_weights/qbert_cnn.pt
+    - game_id: ALE/Venture-v5
+      n_actions: 18
+      encoder_init: random   # no pretrained available for Venture
+      encoder_weight_path: null
+
+- experiment_name: exp2_C_bc_init
+  clients:
+    - game_id: ALE/MsPacman-v5
+      n_actions: 9
+      encoder_init: bc
+      encoder_weight_path: data/bc_weights/mspacman_cnn.pt
+    - game_id: ALE/Qbert-v5
+      n_actions: 6
+      encoder_init: bc
+      encoder_weight_path: data/bc_weights/qbert_cnn.pt
+    - game_id: ALE/Venture-v5
+      n_actions: 18
+      encoder_init: bc
+      encoder_weight_path: data/bc_weights/venture_cnn.pt

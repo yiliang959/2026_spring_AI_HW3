@@ -1,0 +1,45 @@
+# Base hyperparameters for all multi-game FL experiments.
+# Experiment YAML files deep-merge over these defaults.
+
+experiment_name: multigame_base
+n_stack: 4
+agg_freq: 10000
+total_timesteps: 1000000
+eval_freq: 50000
+eval_episodes: 10
+checkpoint_freq: 100000
+seeds: [42, 123, 777]
+log_dir: runs/multigame
+checkpoint_dir: checkpoints/multigame
+features_dim: 512
+
+# Three FL clients — one per game.
+# encoder_weight_path: null means random initialisation.
+clients:
+  - game_id: ALE/MsPacman-v5
+    n_actions: 9
+    encoder_init: random
+    encoder_weight_path: null
+  - game_id: ALE/Qbert-v5
+    n_actions: 6
+    encoder_init: random
+    encoder_weight_path: null
+  - game_id: ALE/Venture-v5
+    n_actions: 18
+    encoder_init: random
+    encoder_weight_path: null
+
+dqn:
+  # 100k × 3 clients ≈ 8.4 GB system RAM — balanced between safety and replay diversity.
+  buffer_size: 100000
+  learning_rate: 0.0001
+  batch_size: 32
+  gamma: 0.99
+  target_update_interval: 1000
+  # epsilon decays 1.0 → 0.05 over first 10% of total_timesteps (= 100k steps)
+  exploration_fraction: 0.1
+  exploration_initial_eps: 1.0
+  exploration_final_eps: 0.05
+  learning_starts: 10000
+  train_freq: 4
+  optimize_memory_usage: true
