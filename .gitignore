@@ -45,5 +45,15 @@ Thumbs.db
 .env
 *.key
 
-# Dataset
+# Dataset and downloaded resources (large binary files)
 OpenDataLab___Atari-HEAD/
+data/
+
+# Recorded gameplay videos
+videos/
+
+# Root-level training logs (large, auto-generated)
+exp1_*.log
+
+# Temporary scratch files
+temp_for_user

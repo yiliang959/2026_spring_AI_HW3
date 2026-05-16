@@ -18,9 +18,12 @@ import yaml
 # ensure the package is importable when run as a script
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from ai_rl.agents.aux_dqn import AuxDQN
+from ai_rl.envs.ghost_labels import ALERAMWrapper
 from ai_rl.envs.mspacman import build_shaping, make_mspacman_env, make_mspacman_vec_env
 from ai_rl.models.atari_cnn import MsPacmanCNN
-from ai_rl.utils.training import Algorithm, ExperimentConfig, load_experiment_config
+from ai_rl.models.temporal_cnn import TemporalCNNEncoder
+from ai_rl.utils.training import Algorithm, Encoder, ExperimentConfig, load_experiment_config
 
 EXPERIMENT_FILES: dict[str, str] = {
     "exp1_reward_shaping": "exp1_reward_shaping.yaml",
@@ -76,19 +79,35 @@ def load_variant(config_dir: Path, experiment: str, group: str) -> dict[str, Any
 
 
 def build_model(config: ExperimentConfig, env: Any) -> Any:
-    """Construct SB3 DQN or PPO with MsPacmanCNN feature extractor."""
+    """Construct SB3 DQN/PPO with the configured encoder and optional ghost-aux head."""
     from stable_baselines3 import DQN, PPO
 
-    policy_kwargs = {
-        "features_extractor_class": MsPacmanCNN,
-        "features_extractor_kwargs": {"features_dim": config.features_dim},
-    }
+    if config.encoder == Encoder.TEMPORAL_GRU:
+        policy_kwargs: dict[str, Any] = {
+            "features_extractor_class": TemporalCNNEncoder,
+            "features_extractor_kwargs": {
+                "features_dim": config.features_dim,
+                "gru_hidden": config.gru_hidden,
+            },
+        }
+    else:
+        policy_kwargs = {
+            "features_extractor_class": MsPacmanCNN,
+            "features_extractor_kwargs": {"features_dim": config.features_dim},
+        }
     tb_log = config.log_dir
 
     if config.algorithm == Algorithm.DQN:
         if config.num_envs != 1:
             raise ValueError("DQN requires num_envs=1 (SB3 constraint)")
-        return DQN(
+        # optimize_memory_usage and handle_timeout_termination are mutually exclusive in SB3.
+        # optimize_memory_usage and handle_timeout_termination are mutually exclusive in SB3.
+        rb_kwargs = {"handle_timeout_termination": not config.dqn.optimize_memory_usage}
+        dqn_cls = AuxDQN if config.ghost_aux.enabled else DQN
+        extra_kwargs: dict[str, Any] = {}
+        if config.ghost_aux.enabled:
+            extra_kwargs["ghost_aux_alpha"] = config.ghost_aux.alpha
+        return dqn_cls(
             "CnnPolicy",
             env,
             policy_kwargs=policy_kwargs,
@@ -103,8 +122,10 @@ def build_model(config: ExperimentConfig, env: Any) -> Any:
             learning_starts=config.dqn.learning_starts,
             train_freq=config.dqn.train_freq,
             optimize_memory_usage=config.dqn.optimize_memory_usage,
+            replay_buffer_kwargs=rb_kwargs,
             tensorboard_log=tb_log,
             verbose=1,
+            **extra_kwargs,
         )
     else:
         return PPO(
@@ -143,7 +164,7 @@ def build_callbacks(config: ExperimentConfig, run_name: str, eval_env: Any) -> l
         save_freq=max(config.checkpoint_freq // n, 1),
         save_path=str(Path(config.checkpoint_dir) / run_name),
         name_prefix="model",
-        save_replay_buffer=False,  # replay buffer at 100k capacity ≈ 2.8 GB, skip
+        save_replay_buffer=False,  # replay buffer at 300k capacity ≈ 8.5 GB, skip
     )
     return [eval_cb, ckpt_cb]
 
@@ -155,10 +176,14 @@ def train(config: ExperimentConfig, seed: int) -> None:
     run_name = f"{config.experiment_name}_seed{seed}"
     shaping = build_shaping(config.death_penalty, config.ghost_bonus)
 
+    use_ram = config.ghost_aux.enabled and config.algorithm == Algorithm.DQN
+
+    def _make_train_env() -> Any:
+        env = make_mspacman_env(n_stack=config.n_stack, shaping=shaping)
+        return ALERAMWrapper(env) if use_ram else env
+
     if config.algorithm == Algorithm.DQN:
-        train_env = DummyVecEnv(
-            [lambda: make_mspacman_env(n_stack=config.n_stack, shaping=shaping)]
-        )
+        train_env = DummyVecEnv([_make_train_env])
     else:
         train_env = make_mspacman_vec_env(
             n_envs=config.num_envs,
@@ -175,8 +200,9 @@ def train(config: ExperimentConfig, seed: int) -> None:
     callbacks = build_callbacks(config, run_name, eval_env)
 
     print(f"[train] Starting run: {run_name}")
-    print(f"[train] Algorithm: {config.algorithm.value}  n_stack: {config.n_stack}")
+    print(f"[train] Algorithm: {config.algorithm.value}  encoder: {config.encoder.value}  n_stack: {config.n_stack}")
     print(f"[train] death_penalty: {config.death_penalty}  ghost_bonus: {config.ghost_bonus}")
+    print(f"[train] ghost_aux: {config.ghost_aux.enabled}  alpha={config.ghost_aux.alpha}")
     print(f"[train] total_timesteps: {config.total_timesteps}")
 
     model.learn(

@@ -7,7 +7,8 @@
   ghost_bonus: 0.0
 
 - experiment_name: exp1_B_death_penalty
-  death_penalty: -50.0
+  # -20 (not -50): -50 dominated Q-value scale in unclipped env and hurt performance
+  death_penalty: -20.0
   ghost_bonus: 0.0
 
 - experiment_name: exp1_C_ghost_bonus
@@ -15,5 +16,6 @@
   ghost_bonus: 50.0
 
 - experiment_name: exp1_D_combined
-  death_penalty: -50.0
+  # -20 (not -50): consistent with 1B penalty adjustment
+  death_penalty: -20.0
   ghost_bonus: 50.0

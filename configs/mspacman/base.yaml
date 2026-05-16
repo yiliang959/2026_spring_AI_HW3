@@ -2,34 +2,41 @@
 # Experiment YAMLs deep-merge over these values.
 experiment_name: mspacman_base
 algorithm: dqn
+encoder: temporal_gru
 n_stack: 4
 death_penalty: 0.0
 ghost_bonus: 0.0
 num_envs: 1           # DQN must be 1; PPO overrides to 4–8
-total_timesteps: 1000000
-eval_freq: 50000
+total_timesteps: 10000000
+eval_freq: 100000
 eval_episodes: 10
-checkpoint_freq: 100000
+checkpoint_freq: 500000
 seeds: [42, 123, 777]
 log_dir: runs/mspacman
 checkpoint_dir: checkpoints/mspacman
 video_dir: videos/mspacman
 features_dim: 512
+gru_hidden: 512
+
+ghost_aux:
+  enabled: true
+  alpha: 0.1    # aux loss weight: total = td_loss + 0.1 * ghost_CE_loss
 
 dqn:
-  buffer_size: 100000
+  buffer_size: 300000
   learning_rate: 0.0001
   batch_size: 32
   gamma: 0.99
   target_update_interval: 1000
-  # epsilon decays from 1.0 → 0.1 over first 100k of 1M steps
+  # epsilon decays from 1.0 → 0.05 over first 100k of 1M steps
   exploration_fraction: 0.1
   exploration_initial_eps: 1.0
-  exploration_final_eps: 0.1
+  exploration_final_eps: 0.05
   # start learning after buffer has 50k transitions
   learning_starts: 50000
   train_freq: 4
-  optimize_memory_usage: false
+  # 300k × (84×84×4) uint8 ≈ 8.5 GB; must be true to fit in 15 GB RAM
+  optimize_memory_usage: true
 
 ppo:
   learning_rate: 0.00025
