@@ -1,0 +1,73 @@
+# Experiment 4: FedPPO + IMPALA CNN — FedAvg vs FedProx
+# 2 groups × 3 seeds = 6 runs  (~8.5h/run → ~51h total)
+#
+# Both groups use PPO + IMPALA CNN (features_dim=256), 5M steps.
+# agg_freq=10240 = 128 (n_steps) × 8 (num_envs) × 10 rollouts — cleanly divisible.
+#
+# Group A — FedAvg:   mu=0.0, plain averaging, ablation control.
+# Group B — FedProx:  mu=0.1, proximal constraint prevents encoder drift across
+#                     heterogeneous games (MsPacman / Qbert / Venture).
+
+- experiment_name: exp4_A_fedppo_fedavg
+  algorithm: ppo
+  num_envs: 8
+  features_dim: 256
+  total_timesteps: 5000000
+  agg_freq: 10240
+  mu: 0.0
+  clients:
+    - game_id: ALE/MsPacman-v5
+      n_actions: 9
+      encoder_init: random
+      encoder_weight_path: null
+    - game_id: ALE/Qbert-v5
+      n_actions: 6
+      encoder_init: random
+      encoder_weight_path: null
+    - game_id: ALE/Venture-v5
+      n_actions: 18
+      encoder_init: random
+      encoder_weight_path: null
+  ppo:
+    learning_rate: 0.00025
+    n_steps: 128
+    batch_size: 256
+    n_epochs: 4
+    gamma: 0.99
+    gae_lambda: 0.95
+    clip_range: 0.1
+    ent_coef: 0.01
+    vf_coef: 0.5
+    max_grad_norm: 0.5
+
+- experiment_name: exp4_B_fedppo_fedprox
+  algorithm: ppo
+  num_envs: 8
+  features_dim: 256
+  total_timesteps: 5000000
+  agg_freq: 10240
+  mu: 0.1
+  clients:
+    - game_id: ALE/MsPacman-v5
+      n_actions: 9
+      encoder_init: random
+      encoder_weight_path: null
+    - game_id: ALE/Qbert-v5
+      n_actions: 6
+      encoder_init: random
+      encoder_weight_path: null
+    - game_id: ALE/Venture-v5
+      n_actions: 18
+      encoder_init: random
+      encoder_weight_path: null
+  ppo:
+    learning_rate: 0.00025
+    n_steps: 128
+    batch_size: 256
+    n_epochs: 4
+    gamma: 0.99
+    gae_lambda: 0.95
+    clip_range: 0.1
+    ent_coef: 0.01
+    vf_coef: 0.5
+    max_grad_norm: 0.5

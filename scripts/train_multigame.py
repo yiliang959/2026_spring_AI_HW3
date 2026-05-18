@@ -1,13 +1,14 @@
-"""Federated multi-game DQN training on MsPacman, Qbert, and Venture.
+"""Federated multi-game training on MsPacman, Qbert, and Venture.
 
-Each client trains a FedDuelingDQN for agg_freq steps, then CNN encoder weights
-are averaged via FedAvg across all three clients. Dueling heads are NOT aggregated.
+Supports FedDuelingDQN (DQN + Dueling) and FedPPO (PPO + FedProx).
+CNN encoder weights are averaged via FedAvg after each round; heads are NOT shared.
 
 Usage:
   python scripts/train_multigame.py --experiment exp1_fl_baseline --group B --seed 42
   python scripts/train_multigame.py --experiment exp2_init_compare --group C --seed 123
+  python scripts/train_multigame.py --experiment exp4_fedppo --group B --seed 42
   # smoke test (5k total steps):
-  python scripts/train_multigame.py --experiment exp1_fl_baseline --group A --seed 42 \\
+  python scripts/train_multigame.py --experiment exp4_fedppo --group B --seed 42 \\
       --total-timesteps 5000
 """
 
@@ -23,18 +24,22 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from stable_baselines3.common.evaluation import evaluate_policy
-from stable_baselines3.common.vec_env import DummyVecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from ai_rl.agents.fed_dqn import FedDuelingDQN
+from ai_rl.agents.fed_ppo import FedPPO
 from ai_rl.envs.atari import make_atari_env
 from ai_rl.fl.aggregator import fed_avg
 from ai_rl.fl.config import FLConfig, GameClientConfig, load_fl_config
 from ai_rl.models.atari_cnn import MsPacmanCNN
+from ai_rl.models.impala_cnn import ImpalaCNN
+from ai_rl.utils.training import Algorithm
 
 _EXPERIMENT_FILES: dict[str, str] = {
     "exp1_fl_baseline": "exp1_fl_baseline.yaml",
     "exp2_init_compare": "exp2_init_compare.yaml",
     "exp3_agg_freq": "exp3_agg_freq.yaml",
+    "exp4_fedppo": "exp4_fedppo.yaml",
 }
 _GROUP_ORDER = ["A", "B", "C", "D"]
 
@@ -74,19 +79,29 @@ def _build_client(
     client_cfg: GameClientConfig,
     config: FLConfig,
     seed: int,
+) -> FedDuelingDQN | FedPPO:
+    """Construct one FL client (FedDuelingDQN or FedPPO) for a single game."""
+    if config.algorithm == Algorithm.PPO:
+        return _build_ppo_client(client_cfg, config, seed)
+    return _build_dqn_client(client_cfg, config, seed)
+
+
+def _build_dqn_client(
+    client_cfg: GameClientConfig,
+    config: FLConfig,
+    seed: int,
 ) -> FedDuelingDQN:
-    """Construct one FedDuelingDQN for a single game."""
     train_env = DummyVecEnv(
         [lambda gc=client_cfg: make_atari_env(gc.game_id, n_stack=config.n_stack)]
     )
     dqn = config.dqn
-    model = FedDuelingDQN(
+    return FedDuelingDQN(
         "CnnPolicy",
         train_env,
         policy_kwargs={
             "features_extractor_class": MsPacmanCNN,
             "features_extractor_kwargs": {"features_dim": config.features_dim},
-            "net_arch": [],  # dueling streams replace the MLP; no intermediate layers needed
+            "net_arch": [],
         },
         buffer_size=dqn.buffer_size,
         learning_rate=dqn.learning_rate,
@@ -105,11 +120,53 @@ def _build_client(
         seed=seed,
         encoder_weight_path=client_cfg.encoder_weight_path,
     )
-    return model
+
+
+def _build_ppo_client(
+    client_cfg: GameClientConfig,
+    config: FLConfig,
+    seed: int,
+) -> FedPPO:
+    n_envs = max(1, config.num_envs)
+    if n_envs > 1:
+        train_env = SubprocVecEnv(
+            [
+                lambda gc=client_cfg, r=i: make_atari_env(gc.game_id, n_stack=config.n_stack, seed=seed + r)
+                for i in range(n_envs)
+            ]
+        )
+    else:
+        train_env = DummyVecEnv(
+            [lambda gc=client_cfg: make_atari_env(gc.game_id, n_stack=config.n_stack)]
+        )
+    ppo = config.ppo
+    return FedPPO(
+        "CnnPolicy",
+        train_env,
+        policy_kwargs={
+            "features_extractor_class": ImpalaCNN,
+            "features_extractor_kwargs": {"features_dim": config.features_dim},
+        },
+        learning_rate=ppo.learning_rate,
+        n_steps=ppo.n_steps,
+        batch_size=ppo.batch_size,
+        n_epochs=ppo.n_epochs,
+        gamma=ppo.gamma,
+        gae_lambda=ppo.gae_lambda,
+        clip_range=ppo.clip_range,
+        ent_coef=ppo.ent_coef,
+        vf_coef=ppo.vf_coef,
+        max_grad_norm=ppo.max_grad_norm,
+        tensorboard_log=config.log_dir,
+        verbose=1,
+        seed=seed,
+        encoder_weight_path=client_cfg.encoder_weight_path,
+        proximal_mu=config.mu,
+    )
 
 
 def _run_eval(
-    model: FedDuelingDQN,
+    model: FedDuelingDQN | FedPPO,
     game_id: str,
     n_stack: int,
     n_episodes: int,
@@ -127,15 +184,24 @@ def train(config: FLConfig, seed: int, run_name: str) -> None:
     """Execute the full federated training loop."""
     n_rounds = max(1, config.total_timesteps // config.agg_freq)
     clients = [_build_client(c, config, seed) for c in config.clients]
+    global_weights: dict | None = None
 
     print(
-        f"[FL] {run_name} | games={[c.game_id for c in config.clients]} | "
-        f"rounds={n_rounds} | agg_freq={config.agg_freq} | seed={seed}"
+        f"[FL] {run_name} | algo={config.algorithm.value} | "
+        f"games={[c.game_id for c in config.clients]} | "
+        f"rounds={n_rounds} | agg_freq={config.agg_freq} | mu={config.mu} | seed={seed}"
     )
 
     for round_idx in range(n_rounds):
         is_first_round = round_idx == 0
         steps_done = (round_idx + 1) * config.agg_freq
+
+        # ── FedProx: broadcast global encoder before local training ──────
+        # Round 0: no global reference yet, no proximal constraint applied.
+        if global_weights is not None:
+            for client in clients:
+                if hasattr(client, "set_global_encoder_weights"):
+                    client.set_global_encoder_weights(global_weights)
 
         # ── Phase 1: each client trains for agg_freq more steps ──────────
         for client, client_cfg in zip(clients, config.clients):
