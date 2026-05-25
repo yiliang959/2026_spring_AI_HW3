@@ -57,3 +57,17 @@ exp1_*.log
 
 # Temporary scratch files
 temp_for_user
+當前sota
+
+# Personal docs & notes
+CLAUDE.md
+Atari_sota.md
+mspacman_experiment.md
+fl_multigame_rl_experiment.md
+RL_stage1 常用指令及路徑.md
+
+# Experiment reports (local only)
+reports/
+
+# Claude Code internal settings
+.claude/

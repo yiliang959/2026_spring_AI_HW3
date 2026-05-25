@@ -33,6 +33,7 @@ from ai_rl.fl.aggregator import fed_avg
 from ai_rl.fl.config import FLConfig, GameClientConfig, load_fl_config
 from ai_rl.models.atari_cnn import MsPacmanCNN
 from ai_rl.models.impala_cnn import ImpalaCNN
+from ai_rl.utils.notify import send_telegram
 from ai_rl.utils.training import Algorithm
 
 _EXPERIMENT_FILES: dict[str, str] = {
@@ -263,7 +264,12 @@ def main() -> None:
         config = config.model_copy(update={"total_timesteps": args.total_timesteps})
 
     run_name = f"{config.experiment_name}_seed{args.seed}"
-    train(config, args.seed, run_name)
+    try:
+        train(config, args.seed, run_name)
+        send_telegram(f"✅ <b>{run_name}</b> done")
+    except Exception as exc:
+        send_telegram(f"❌ <b>{run_name}</b> failed\n{type(exc).__name__}: {exc}")
+        raise
 
 
 if __name__ == "__main__":

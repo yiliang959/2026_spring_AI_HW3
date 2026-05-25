@@ -16,6 +16,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.optim import Adam
+from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader, random_split
 
 from ai_rl.models.atari_cnn import MsPacmanCNN
@@ -25,7 +26,9 @@ from ai_rl.utils.jat_dataset import GAME_N_ACTIONS, JATBCDataset
 class BCModel(nn.Module):
     """CNN encoder + linear classification head for BC pre-training."""
 
-    def __init__(self, n_stack: int, n_actions: int, features_dim: int = 512) -> None:
+    def __init__(
+        self, n_stack: int, n_actions: int, features_dim: int = 512, dropout: float = 0.0
+    ) -> None:
         super().__init__()
         # Build a dummy observation space so MsPacmanCNN can infer flat size
         obs_space = gym.spaces.Box(
@@ -35,7 +38,10 @@ class BCModel(nn.Module):
             dtype=np.float32,
         )
         self.encoder = MsPacmanCNN(obs_space, features_dim=features_dim)
-        self.head = nn.Linear(features_dim, n_actions)
+        self.head = nn.Sequential(
+            nn.Dropout(p=dropout),
+            nn.Linear(features_dim, n_actions),
+        )
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
         """Return logits over actions given stacked observation."""
@@ -52,6 +58,10 @@ class BCTrainer:
         features_dim: CNN output feature dimension.
         batch_size: Training batch size.
         lr: Adam learning rate.
+        weight_decay: L2 regularisation coefficient for Adam.
+        dropout: Dropout probability applied before the classification head.
+        label_smoothing: Label smoothing factor for CrossEntropyLoss.
+        use_cosine_lr: Enable CosineAnnealingLR scheduler.
         val_fraction: Fraction of data held out for validation.
         device: PyTorch device string or None for auto-detection.
     """
@@ -64,6 +74,10 @@ class BCTrainer:
         features_dim: int = 512,
         batch_size: int = 256,
         lr: float = 1e-3,
+        weight_decay: float = 0.0,
+        dropout: float = 0.0,
+        label_smoothing: float = 0.0,
+        use_cosine_lr: bool = False,
         val_fraction: float = 0.1,
         device: str | None = None,
     ) -> None:
@@ -73,26 +87,31 @@ class BCTrainer:
         self.features_dim = features_dim
         self.batch_size = batch_size
         self.lr = lr
+        self.weight_decay = weight_decay
+        self.dropout = dropout
+        self.label_smoothing = label_smoothing
+        self.use_cosine_lr = use_cosine_lr
         self.val_fraction = val_fraction
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
 
         n_actions = GAME_N_ACTIONS[game]
-        self.model = BCModel(n_stack, n_actions, features_dim).to(self.device)
-        self.optimizer = Adam(self.model.parameters(), lr=lr)
-        self.criterion = nn.CrossEntropyLoss()
+        self.model = BCModel(n_stack, n_actions, features_dim, dropout=dropout).to(self.device)
+        self.optimizer = Adam(self.model.parameters(), lr=lr, weight_decay=weight_decay)
+        self.criterion = nn.CrossEntropyLoss(label_smoothing=label_smoothing)
 
     def _build_loaders(self, max_episodes: int | None = None) -> tuple[DataLoader, DataLoader]:
         dataset = JATBCDataset(
             game=self.game,
             data_dir=self.data_dir,
-            n_stack=self.n_stack,
             max_episodes=max_episodes,
         )
         n_val = max(1, int(len(dataset) * self.val_fraction))
         n_train = len(dataset) - n_val
         train_ds, val_ds = random_split(dataset, [n_train, n_val])
-        train_loader = DataLoader(train_ds, batch_size=self.batch_size, shuffle=True, num_workers=2)
-        val_loader = DataLoader(val_ds, batch_size=self.batch_size, shuffle=False, num_workers=2)
+        # num_workers=0: single-process loading avoids forking 2 extra ~2 GB RSS
+        # processes that would compete with concurrent DQN training for RAM.
+        train_loader = DataLoader(train_ds, batch_size=self.batch_size, shuffle=True, num_workers=0)
+        val_loader = DataLoader(val_ds, batch_size=self.batch_size, shuffle=False, num_workers=0)
         return train_loader, val_loader
 
     def _run_epoch(self, loader: DataLoader) -> tuple[float, float]:
@@ -131,6 +150,8 @@ class BCTrainer:
             f"train={len(train_loader.dataset)} val={len(val_loader.dataset)} samples"
         )
 
+        scheduler = CosineAnnealingLR(self.optimizer, T_max=epochs) if self.use_cosine_lr else None
+
         best_val_acc = 0.0
         best_state: dict[str, torch.Tensor] | None = None
         no_improve = 0
@@ -143,6 +164,9 @@ class BCTrainer:
             self.model.eval()
             with torch.no_grad():
                 v_loss, v_acc = self._run_epoch(val_loader)
+
+            if scheduler is not None:
+                scheduler.step()
 
             train_history.append({"epoch": epoch, "loss": t_loss, "acc": t_acc})
             val_history.append({"epoch": epoch, "loss": v_loss, "acc": v_acc})

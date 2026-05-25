@@ -23,6 +23,7 @@ from ai_rl.envs.ghost_labels import ALERAMWrapper
 from ai_rl.envs.mspacman import build_shaping, make_mspacman_env, make_mspacman_vec_env
 from ai_rl.models.atari_cnn import MsPacmanCNN
 from ai_rl.models.temporal_cnn import TemporalCNNEncoder
+from ai_rl.utils.notify import send_telegram
 from ai_rl.utils.training import Algorithm, Encoder, ExperimentConfig, load_experiment_config
 
 EXPERIMENT_FILES: dict[str, str] = {
@@ -231,7 +232,13 @@ def main() -> None:
     if args.total_timesteps is not None:
         config = config.model_copy(update={"total_timesteps": args.total_timesteps})
 
-    train(config, args.seed)
+    run_name = f"{config.experiment_name}_seed{args.seed}"
+    try:
+        train(config, args.seed)
+        send_telegram(f"✅ <b>{run_name}</b> done")
+    except Exception as exc:
+        send_telegram(f"❌ <b>{run_name}</b> failed\n{type(exc).__name__}: {exc}")
+        raise
 
 
 if __name__ == "__main__":
